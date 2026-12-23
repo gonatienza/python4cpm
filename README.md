@@ -152,8 +152,8 @@ if __name__ == "__main__":
 
 When doing `verify`, `change` or `reconcile` from Privilege Cloud/PVWA:
 1. Verify -> the script will be executed once running the `verify()` method.
-2. Change -> the script will be executed twice: first `logon()`, then `change()`.
-3. Reconcile -> the script will be executed twice: first `prereconcile()`, then `reconcile()`.
+2. Change -> on CPM, the script will be executed twice: first `logon()`, then `change()`.  On SRS, it will be executed once running only `change()`.
+3. Reconcile -> on CPM, the script will be executed twice: first `prereconcile()`, then `reconcile()`.  On SRS, it will be executed once running only `reconcile()`.
 4. When calling `verify()`, `logon()` or `prereconcile()`: `target_account.new_password` will always return `None`.
 5. If a logon account is not linked, `logon_account` will return `None`.
 6. If a reconcile account is not linked, `reconcile_account` will return `None`.
@@ -169,12 +169,14 @@ When doing `verify`, `change` or `reconcile` from Privilege Cloud/PVWA:
 | Method | Action | `new_password` | What to do |
 | --- | --- | --- | --- |
 | `verify()` | `verifypass` | `None` | Authenticate with `target_account`. |
-| `logon()` | `logon` | `None` | Prepare for `change()`.  It can just call `close_success()`. |
+| `logon()` | `logon` | `None` | Prepare for `change()`.  It can just call `close_success()`.  CPM only. |
 | `change()` | `changepass` | Set | Authenticate, then set `target_account.new_password` on the target. |
-| `prereconcile()` | `prereconcilepass` | `None` | Authenticate with `reconcile_account`. |
+| `prereconcile()` | `prereconcilepass` | `None` | Authenticate with `reconcile_account`.  CPM only. |
 | `reconcile()` | `reconcilepass` | Set | Authenticate with `reconcile_account`, then set `target_account.new_password` on `target_account.username`. |
 
 Use `reconcile_account` for `prereconcile()` and `reconcile()`, because `target_account.password` is not expected to work when reconciling.
+
+SRS does not call `logon()` or `prereconcile()`.  Make `change()` and `reconcile()` work on their own, and do not rely on a check in `logon()` or `prereconcile()` to stop a rotation.
 
 #### Return codes
 
@@ -191,7 +193,7 @@ Use `reconcile_account` for `prereconcile()` and `reconcile()`, because `target_
 #### Rules for your script
 
 - **Every method runs in a new python process.**  Nothing in memory is shared between `logon()` and `change()`, or between `prereconcile()` and `reconcile()`.
-- **Implement all five methods.**  A missing method raises a `TypeError` when the class is created, which returns `8900`.
+- **Implement all five methods.**  This applies to SRS too, even though it does not call `logon()` or `prereconcile()`.  A missing method raises a `TypeError` when the class is created, which returns `8900`.
 - **If you override `__init__`, call `super().__init__()` first.**
 - **Check for `None`.**  Empty values are not sent, so these can all be `None`: `port`, any `password`, and `new_password`.  A linked account can have a username and no password.  `.get()` on `None` raises an `AttributeError`.
 - **`address` is the raw value from the account.**  Build URLs yourself, and pick a default for when `port` is `None`.
